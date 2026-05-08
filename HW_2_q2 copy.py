@@ -1,32 +1,54 @@
 from functions import *
 
-S_ut = 120e3 # psi
-units = "imperial"
-n_d = 1.6
-finish = "machined"
-loading = "bending-rotating"
+def find_n_d(d, n_d):
+    S_ut = 120e3 # psi
+    units = "imperial"
+    finish = "machined"
+    loading = "bending-rotating"
+
+    q = 0.88
+    K_t = 1.68
+    M = 2.5e3 * 12 # in-lb
+    c = d/2
+    I = find_I(shape="circle", d=d)
+
+    r = d/10
+    K_f = find_K_f(K_t, r, S_ut, units, loading, q)
+    print("K_f:", K_f)
+
+    sig_a = K_f * M * c / I
+    print("sig_a (ksi):", sig_a/1e3)
+    
+    S_e = find_S_e(S_ut, units=units, finish=finish, d=d, loading=loading)
+    print("S_e (ksi):", S_e/1e3)
+    
+    n_d = S_e / sig_a
+    print("n_d:", n_d)
+
+    return n_d
+    
+n_d_target = 1.6
+n_d = 1.7
 d = 2 # inches
+i = 0
 
-K_t = 1.9
-K_ts = 1.45
-r = d/10
-K_f = find_K_f(K_t, r, S_ut, units, loading)
-K_fs = find_K_f(K_ts, r, S_ut, units, "torsion")
-print("K_f:", K_f)
-print("K_fs:", K_fs)
+while abs(n_d - n_d_target) > 0.001 and i < 10000:
+    n_d = find_n_d(d, n_d)
+    if n_d < n_d_target:
+        d += 0.01
+    else:
+        d -= 0.01
+    i += 1
+    print("\n")
+    if i>9999:
+        print("Warning: Maximum iterations reached. Result may not be accurate.\n")
 
-S_e = find_S_e(S_ut, units=units, finish=finish, d=d, loading=loading)
-print("S_e (ksi):", S_e/1e3)
+find_n_d(d, n_d)
 
-M_a = 45e3 # in-lb
-M_m = 0
-T_a = 0
-T_m = 15e3 # in-lb
+print("Optimal diameter (inches):", d)
+print("Optimal n_d:", n_d)
 
-A = np.sqrt(4*(K_f*M_a)**2 + 3*(K_fs*T_a)**2)
-B = np.sqrt(4*(K_f*M_m)**2 + 3*(K_fs*T_m)**2)
-print("A (kip-in):", A/1e3)
-print("B (kip-in):", B/1e3)
-
-d_ = (16*n_d/np.pi*(A/S_e+B/S_ut))**(1/3)
-print("Required diameter (inches):", d_)
+d = convert_to_pref_size(d, units="imperial")
+n_d = find_n_d(d, n_d)
+print("Preferred diameter (inches):", d)
+print("n_d with preferred diameter:", n_d)

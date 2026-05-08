@@ -1,6 +1,6 @@
 from functions import *
 
-S_ut = 340e6 # Pa
+S_ut = 320e6 # Pa
 units = "metric"
 finish = "hot-rolled"
 loading = "mixed"
