@@ -168,42 +168,48 @@ def find_k_e(reliability):
     print("Reliability above 99.999%. Defaulting to k_e = 0.659.")
     return 0.659
 
-def find_S_e(S_ut, *, units = "metric", k_i = {}, finish = None, d = None, loading = None, T = None, reliability = None):
+def find_S_e(S_ut, *, units = "metric", k_i = {}, finish = None, d = None, loading = None, T = None, reliability = None, printing = True):
     k_i = dict(k_i)
 
     if "k_a" not in k_i and finish in ["machined", "cold-drawn", "ground", "hot-rolled", "as-forged", "polished"]:
         k_i["k_a"] = find_k_a(S_ut, units, finish)
     elif "k_a" not in k_i:
         k_i["k_a"] = 1
-        print("Refer to figure 6-24 to specify a k_a value. S_ut = {:.2e} {}. Defaulting to k_a = 1.".format(S_ut, units))
+        if printing:
+            print("Refer to figure 6-24 to specify a k_a value. S_ut = {:.2e} {}. Defaulting to k_a = 1.".format(S_ut, units))
     
     if "k_b" not in k_i and d is not None and loading is not None:
         # use d = h*b for rectangular cross sections
         k_i["k_b"] = find_k_b(d, units, loading)
     elif "k_b" not in k_i:
-        print("Define a diameter and loading to specify a k_b value. Defaulting to k_b = 1.")
+        if printing:
+            print("Define a diameter and loading to specify a k_b value. Defaulting to k_b = 1.")
         k_i["k_b"] = 1
     
     if "k_c" not in k_i and loading is not None:
         k_i["k_c"] = find_k_c(loading)
     elif "k_c" not in k_i:
-        print("Define a loading to specify a k_c value. Defaulting to k_c = 1.")
+        if printing:
+            print("Define a loading to specify a k_c value. Defaulting to k_c = 1.")
         k_i["k_c"] = 1
     
     if "k_d" not in k_i and T is not None:
         k_i["k_d"] = find_k_d(T, units)
     elif "k_d" not in k_i:
-        print("Define a temperature to specify a k_d value. Defaulting to k_d = 1.")
+        if printing:
+            print("Define a temperature to specify a k_d value. Defaulting to k_d = 1.")
         k_i["k_d"] = 1
     
     if "k_e" not in k_i and reliability is not None:
         k_i["k_e"] = find_k_e(reliability)
     elif "k_e" not in k_i:
-        print("Define a reliability to specify a k_e value. Defaulting to k_e = 1.")
+        if printing:
+            print("Define a reliability to specify a k_e value. Defaulting to k_e = 1.")
         k_i["k_e"] = 1
 
-    for key in ["k_a", "k_b", "k_c", "k_d", "k_e"]:
-        print(f"{key}: {k_i[key]}")
+    if printing:
+        for key in ["k_a", "k_b", "k_c", "k_d", "k_e"]:
+            print(f"{key}: {k_i[key]}")
 
     # equation 6-17
     return k_i["k_a"] * k_i["k_b"] * k_i["k_c"] * k_i["k_d"] * k_i["k_e"] * find_S_e_pr(S_ut, units)
@@ -251,6 +257,18 @@ def find_I_circle(d):
 
 def find_I_rectangle(w, h):
     return w*h**3/12
+
+def find_J_circle(d):
+    return np.pi*d**4/32
+
+def find_J_rectangle(b, h):
+    # b = smaller dimension
+    if b > h:
+        b, h = h, b
+
+    return (1/3) * b * h**3 * (
+        1 - 0.63*(b/h) + 0.052*(b/h)**5
+    )
 
 def find_I(shape, **kwargs):
     if shape == "circle":
@@ -328,6 +346,49 @@ def find_sig_pr(sig_bending, sig_axial, tau):
     # don't forget to apply stress concentration factors
     return np.sqrt((sig_bending + sig_axial)**2 + 3*tau**2)
 
+def plot_shear_and_moment(positions, forces, units, zero = False, plotting = True):
+    # 1D analysis
+    x = np.linspace(0, max(positions), 1000)
+
+    V = np.zeros_like(x)
+    for pos, F in zip(positions, forces):
+        V += F * (x >= pos)
+    if zero:
+        V[0] = 0 # hack
+
+    M = np.zeros_like(x)
+    for pos, F in zip(positions, forces):
+        M += F * (x - pos) * (x >= pos)
+    
+    if plotting:
+        import matplotlib.pyplot as plt
+        fig, axs = plt.subplots(2, 1, figsize=(12, 8))
+        axs[0].plot(x, V)
+        axs[0].set_title("Shear Force Diagram")
+        if units == "imperial":
+            axs[0].set_xlabel("x (in)")
+            axs[0].set_ylabel("V (lbf)")
+        elif units == "metric":
+            axs[0].set_xlabel("x (m)")
+            axs[0].set_ylabel("V (N)")
+        axs[0].grid()
+
+        axs[1].plot(x, M)
+        axs[1].set_title("Bending Moment Diagram")
+        if units == "imperial":
+            axs[1].set_xlabel("x (in)")
+            axs[1].set_ylabel("M (in-lbf)")
+        elif units == "metric":
+            axs[1].set_xlabel("x (m)")
+            axs[1].set_ylabel("M (N-m)")
+        axs[1].grid()
+        plt.tight_layout()
+        plt.show()
+
+    return x, V, M
+
+def find_sig_eff(sig, tau, K_f, K_fs):
+    return np.sqrt((K_f*sig)**2 + 3*(K_fs*tau)**2)
 
 
 
