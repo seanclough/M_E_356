@@ -14,7 +14,7 @@ print(f"R_B = {R_B:.2f} lbf")
 
 loc = np.array([0, 10, 14])
 forces = np.array([R_B, R_C, -F])
-x, V, M = plot_shear_and_moment(loc, forces, units="imperial", zero = True, plotting=False)
+x, V, M = plot_shear_and_moment(loc, forces, units="imperial", zero = True, plotting=True)
 
 n_d = 2.5
 K_f = 1.8
